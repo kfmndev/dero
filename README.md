@@ -12,8 +12,8 @@
 
 ## 🎯 TL;DR
 
-- A slug (`/<slug>`) redirects to a target URL; every redirect increments a **visit counter**
-- Stored per link: slug, target, **creator**, creation date, optional expiry, visit count. **No IPs, referrers or user agents**
+- A slug (`/<slug>`) redirects to a target URL; every redirect increments a **visit counter**, or a separate **bot counter** when the request looks like a robot (link previews, crawlers, monitors, `curl`)
+- Stored per link: slug, target, **creator**, creation date, optional expiry, the two counters. **No IPs, referrers or user agents**
 - Lookup order: **exact link** → **pattern rule** (lowest priority number first) → **fallback URL** → `404`
 - Example pattern rule: `gh/*` → `https://github.com/{1}`
 - Small admin UI in the style of [podutils](https://github.com/kfmndev/podutils) with a blue accent: compact links table (click a row for creator, dates, the full target and delete), live sorting, search and filters, enable/disable sliders, light and dark mode (follows the browser, toggle overrides), no external requests, fonts bundled
@@ -73,7 +73,8 @@ The search box is a small query language; the dropdowns (status, created by, sor
 | *×* behind a term | removes that term (and its *and*/*or*); the × behind an operator (`and`, `or`, `&&`, `||`) removes just the operator |
 | `( … )` | group; every parenthesis is drawn as a pill like `and` and `or`. Typing or pasting one against a term or another parenthesis (`((a or b))`) adds a space on each side, and a query from a link or a dropdown is spaced the same way. A × on the closing one removes the whole group (the hover shows what goes); every term inside has its own ×, and a parenthesis that closes or opens nothing has one that removes just it |
 | `created>-7d` · `expires<30d` · `created=today` | dates relative to today (UTC): `today`, `yesterday`, `tomorrow`, or a number of days, weeks, months or years (`d` `w` `m` `y`); `-` for the past, nothing for the future: `-7d`, `2w`, `-1y`. `expires<30d` also matches links that have expired already, so use `expires>=today expires<30d` for "expiring soon" |
-| `visits>100` · `visits=0` · `visits!=5` | the visit counter: a whole number, with `<` `<=` `>` `>=` `=` `!=` |
+| `visits>100` · `visits=0` · `visits!=5` | the visit counter (people): a whole number, with `<` `<=` `>` `>=` `=` `!=` |
+| `bots>0` · `bots=0` | the bot counter (robots), the same way. It is also a column (off by default) and a sort key |
 | `created=2026-11` · `expires<2027-01-01` · `created>=2026` | creation or expiry date: a year, month or day (UTC); compare with `<` `<=` `>` `>=` written directly after the key (not after the `=`). A link without an expiry matches no date |
 | `expires` · `!expires` · `expires=never` | `expires` alone is short for `expires!=never`: links that expire. `!expires` or `expires=never` (also `none`): links that never do |
 | `sort_by=visits` · `sort_by=-slug` · `sort_by=+visits` | sort by `created`, `visits`, `slug`, `target`, `created_by` (or `creator`) or `expires`. No sign is the key's usual order (newest and most first for `created` and `visits`, A to Z for the rest), `-` is descending and `+` ascending. In an address a `+` is a space: write `%2B` (the page warns about it) |
@@ -97,6 +98,7 @@ Unknown keys are plain text, so a pasted URL just searches for that text. A know
 - **Generate first:** the *Generate* button draws a slug of the selected type into the Custom slug field, so you can look at it, edit it and then create the link (from Custom it uses the random type chosen last).
 - **Settings:** click your user name (top right) to open the settings dialog. *Colour slugs* turns the digit/symbol colouring of slugs on or off (table, created message, delete dialog). It is stored in the `dero_hl` cookie.
 - **Messages sit where they belong:** errors and warnings under the row of the field in the New link form, update results in the details of the link. An update reads like `abc updated · new target https://…` (the target is cut when long).
+- **Robots:** a request counts as a robot's when its user agent is missing or names a robot (`bot`, `crawler`, `preview`, `curl`, `python-requests`, …), when it only asks for the headers (`HEAD`) or when it is a browser prefetch. The decision is made on the request and then forgotten: only the two counters are stored, never the user agent or anything else. Robots still get redirected; the in-app browsers of social networks are people and count as visits. Counts from before the bot counter stay visits, because nothing was stored to tell them apart.
 - **Live visits:** an option in the settings dialog. While it is on, the page keeps a server-sent-events stream open (`/admin/links/visits/stream`); the server checks the visit counters about once a second and pushes a message when one goes up. The row of that slug lights up and its count changes in place. Only the counter is read, so no visit is recorded (no times, no IPs). Each open stream holds one worker thread, so the Docker image runs gunicorn with threads (`-k gthread --threads 16`); hidden tabs close their stream after 30 seconds. Caddy streams `text/event-stream` as it is; behind nginx the `X-Accel-Buffering: no` header the app sends turns buffering off.
 - **Expired links** are marked with a small clock after the link icons.
 - **Readable slugs:** in the table, digits are blue and symbols red (like Bitwarden shows passwords), letters stay plain.
