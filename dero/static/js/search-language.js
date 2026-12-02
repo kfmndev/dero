@@ -11,6 +11,7 @@ const KEY_ALIASES = {
   created: ["created"],
   expires: ["expires"],
   visits: ["visits"],
+  bots: ["bots"],
   sortby: ["sort_by", "sortby", "sort", "order"],
 };
 const QUERY_KEYS = Object.fromEntries(
@@ -31,6 +32,7 @@ const ALLOWED_OPS = {
   created: ["=", "==", ...COMPARISONS],
   expires: ["=", "==", ...COMPARISONS],
   visits: ["=", "==", ...COMPARISONS],
+  bots: ["=", "==", ...COMPARISONS],
   sortby: ["="],
 };
 const SORT_ALIASES = { created_by: "creator" }; // sort_by=created_by, like the key and the dropdown
@@ -425,7 +427,7 @@ function renderQuery(parsed, text, container, { statuses, sortKeys }) {
         const bad =
           (t.key === "status" && value && !statuses.includes(value.toLowerCase())) ||
           (DATE_KEYS.includes(t.key) && value && !validDate(value, t.key, t.op)) ||
-          (t.key === "visits" && value && !validNumber(value)) ||
+          ((t.key === "visits" || t.key === "bots") && value && !validNumber(value)) ||
           (t.key === "sortby" && value && !sortKeys.includes(sortName(value)));
         const shown = span(bad ? "q-val q-invalid" : "q-val", "");
         (wildcard ? piece.split("*") : [piece]).forEach((part, n) => {

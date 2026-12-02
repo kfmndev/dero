@@ -137,7 +137,7 @@ def test_problems_are_reported_but_never_fail():
     assert rows == [] and parsed.problems == ["⟨nonsense⟩ isn't a status. Use ⟨active⟩, ⟨expired⟩ or ⟨disabled⟩."]
     assert find("status=expired,nonsense")[0] == ["bbb", "eee"]  # the valid part still works
     assert find("sortby=colour")[1].problems == [
-        "You can't sort by ⟨colour⟩. Sort by ⟨created⟩, ⟨visits⟩, ⟨slug⟩, ⟨target⟩, ⟨created_by⟩ or ⟨expires⟩."
+        "You can't sort by ⟨colour⟩. Sort by ⟨created⟩, ⟨visits⟩, ⟨bots⟩, ⟨slug⟩, ⟨target⟩, ⟨created_by⟩ or ⟨expires⟩."
     ]
     assert find("(status=expired")[1].problems == ["A ⟨(⟩ is never closed."] and find("(status=expired")[0] == [
         "bbb",

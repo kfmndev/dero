@@ -15,6 +15,7 @@
     expires                   links that expire at all (short for expires!=never)
                               expires=never         links that never expire (also: expires=none, !expires)
     visits>100  visits=0      the visit counter: a number, with < <= > >= and = !=
+    bots>0                    the robot counter (link previews, crawlers, monitors), the same way
     sort_by=-visits           sort: - is descending, + ascending (write %2B for a + in an address); no sign is the
                               key's usual order (newest and most first for created and visits, A-Z for the rest)
                               The Sort by dropdown always writes the sign, the usual order included (sort_by=-created)
@@ -49,15 +50,24 @@ KEY_ALIASES = {
     "created": ("created",),
     "expires": ("expires",),
     "visits": ("visits",),
+    "bots": ("bots",),
     "sortby": ("sort_by", "sortby", "sort", "order"),
 }
 KEYS = {alias: key for key, aliases in KEY_ALIASES.items() for alias in aliases}  # spelling -> key
 STATUSES = ("active", "disabled", "expired")
-SORT_KEYS = ("created", "visits", "slug", "target", "creator", "expires")
+SORT_KEYS = ("created", "visits", "bots", "slug", "target", "creator", "expires")
 SORT_ALIASES = {"created_by": "creator"}  # sort_by=created_by, like the key and the dropdown
 NO_NEGATED_SORT = "⟨!⟩ does nothing on ⟨sort_by⟩. Use ⟨-⟩ for descending and ⟨+⟩ for ascending."
 # keys whose usual order is newest/most first; the others start at A (or soonest)
-DESC_BY_DEFAULT = {"created": True, "visits": True, "slug": False, "target": False, "creator": False, "expires": False}
+DESC_BY_DEFAULT = {
+    "created": True,
+    "visits": True,
+    "bots": True,
+    "slug": False,
+    "target": False,
+    "creator": False,
+    "expires": False,
+}
 
 DATE_COLUMNS = {"created": "created_at", "expires": "expires_at"}
 # keys that can be unset (a NULL column): the bare key means "is set", and a date comparison never matches an unset one
@@ -81,6 +91,7 @@ ALLOWED_OPS = {
     "created": _EQUALITY + COMPARISONS,
     "expires": _EQUALITY + COMPARISONS,
     "visits": _EQUALITY + COMPARISONS,
+    "bots": _EQUALITY + COMPARISONS,
     "sortby": ("=",),
 }
 
@@ -311,7 +322,8 @@ class _Parser:
             self.sort = (name, bool(sign) and (sign == "-") != DESC_BY_DEFAULT[name])
         else:
             self.problems.append(
-                f"You can't sort by ⟨{raw}⟩. Sort by ⟨created⟩, ⟨visits⟩, ⟨slug⟩, ⟨target⟩, ⟨created_by⟩ or ⟨expires⟩."
+                f"You can't sort by ⟨{raw}⟩. "
+                "Sort by ⟨created⟩, ⟨visits⟩, ⟨bots⟩, ⟨slug⟩, ⟨target⟩, ⟨created_by⟩ or ⟨expires⟩."
             )
 
     def primary(self) -> Node:
@@ -527,8 +539,9 @@ def _compile_term(key: str, values: tuple[str, ...], op: str, now: str, params: 
     if key in DATE_COLUMNS:
         return "(" + " OR ".join(_date_condition(key, op, v, now, params, problems) for v in values) + ")"
 
-    if key == "visits":
-        return "(" + " OR ".join(_number_condition("visits", op, v, params, problems) for v in values) + ")"
+    if key in ("visits", "bots"):
+        column = "bot_visits" if key == "bots" else "visits"
+        return "(" + " OR ".join(_number_condition(column, op, v, params, problems) for v in values) + ")"
     column = {"creator": "created_by"}.get(key, key)  # slug or target, or the creator
     exact = key == "creator"
 

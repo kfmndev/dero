@@ -136,8 +136,8 @@
       </div>
       <div>
         <h4>Numbers</h4>
-        <p>{{ ex('visits>100') }} {{ ex('visits=0') }} {{ ex('visits!=0') }}</p>
-        <p>Compare the visit counter with {{ syntax('< <= > >= = !=') }}.</p>
+        <p>{{ ex('visits>100') }} {{ ex('visits=0') }} {{ ex('visits!=0') }} {{ ex('bots>0') }}</p>
+        <p>Compare the visit counter (people) or the bot counter (previews, crawlers, monitors) with {{ syntax('< <= > >= = !=') }}.</p>
       </div>
       <div>
         <h4>Dates</h4>
@@ -161,7 +161,7 @@
         <p>{{ ex('sort_by=visits') }} {{ ex('sort_by=-slug') }} {{ ex('sort_by=+visits') }}</p>
         <p>No sign is the usual order (created and visits: newest and most first, the others A to Z). {{ syntax('-') }}
            is descending, {{ syntax('+') }} ascending; in an address write {{ syntax('%2B') }} for the +.</p>
-        <p>Keys – created, visits, slug, target, created_by, expires.</p>
+        <p>Keys – created, visits, bots, slug, target, created_by, expires.</p>
       </div>
       <div>
         <h4>Logic</h4>
@@ -250,7 +250,7 @@
   <table class="{{ 'no-target' if 'target' not in cols else '' }}">
     <thead><tr>
       <th></th><th></th>
-      {%- for c in cols %}{{ th(c, column_labels[c], 'col-' ~ c ~ (' num' if c == 'visits' else '')) }}{% endfor %}
+      {%- for c in cols %}{{ th(c, column_labels[c], 'col-' ~ c ~ (' num' if c in ('visits', 'bots') else '')) }}{% endfor %}
     </tr></thead>
     <tbody>
     {% for l in links %}
@@ -292,6 +292,8 @@
         <td class="col-expires nowrap mono">{{ expiry_day(l.expires_at[:10]) if l.expires_at else '–' }}</td>
         {% elif c == 'visits' %}
         <td class="col-visits num mono">{{ l.visits }}</td>
+        {% elif c == 'bots' %}
+        <td class="col-bots num mono">{{ l.bot_visits }}</td>
         {% endif %}
         {% endfor %}
       </tr>
@@ -366,7 +368,7 @@
     {% if 'visits' in cols %}
     <tfoot><tr>
       <td colspan="{{ 2 + cols.index('visits') }}">Total visits</td><td class="num mono">{{ total }}</td>
-      {%- for c in cols[cols.index('visits') + 1:] %}<td></td>{% endfor %}
+      {%- for c in cols[cols.index('visits') + 1:] %}<td{% if c == 'bots' %} class="num mono">{{ bots_total }}{% else %}>{% endif %}</td>{% endfor %}
     </tr></tfoot>
     {% endif %}
   </table>

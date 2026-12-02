@@ -18,6 +18,7 @@ SORTS = {
     "creator": "created_by COLLATE NOCASE",
     "expires": "expires_at IS NULL, expires_at",
     "visits": "visits",
+    "bots": "bot_visits",
 }
 
 STATUS_LABELS = {"active": "Active", "disabled": "Disabled", "expired": "Expired"}
@@ -28,6 +29,8 @@ ORDER_LABELS = {
     ("created", "asc"): "Oldest first",
     ("visits", "desc"): "Most visits",
     ("visits", "asc"): "Fewest visits",
+    ("bots", "desc"): "Most bot requests",
+    ("bots", "asc"): "Fewest bot requests",
     ("slug", "asc"): "Slug A–Z",
     ("slug", "desc"): "Slug Z–A",
     ("target", "asc"): "Target A–Z",
@@ -45,6 +48,7 @@ COLUMNS = [
     ("created", "Created"),
     ("expires", "Expires"),
     ("visits", "Visits"),
+    ("bots", "Bots"),
 ]
 
 DEFAULT_COLUMNS = ["slug", "target", "visits"]
@@ -184,6 +188,7 @@ def render_index(
         "index.html",
         links=links,
         total=sum(link["visits"] for link in links),
+        bots_total=sum(link["bot_visits"] for link in links),
         overall=overall,
         base=base_url(),
         query=text,

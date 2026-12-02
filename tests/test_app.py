@@ -193,6 +193,20 @@ def test_an_older_database_gets_the_robot_column(tmp_path):
     after.close()
 
 
+def test_the_bots_column_the_search_and_the_sort(client, app):
+    post(client, "/admin/links", USER, target="https://example.com/a", slug="aaa")
+    post(client, "/admin/links", USER, target="https://example.com/b", slug="bbb")
+    for _ in range(3):
+        client.get("/bbb", headers={"User-Agent": "curl/8"})
+    client.get("/aaa", headers={"User-Agent": BROWSER})
+    assert slugs(client, USER, "?q=bots>0") == ["bbb"] and slugs(client, USER, "?q=bots=0") == ["aaa"]
+    assert slugs(client, USER, "?q=sort_by=bots")[0] == "bbb"
+    client.set_cookie("dero_cols", "slug,visits,bots")
+    html = client.get("/admin/", headers=USER).get_data(as_text=True)
+    assert '<td class="col-visits num mono">1</td>' in html and '<td class="col-bots num mono">3</td>' in html
+    assert re.search(r"Total visits</td><td class=\"num mono\">1</td><td class=\"num mono\">3</td>", flat(html))
+
+
 def test_random_slug_and_duplicate(client):
     post(client, "/admin/links", USER, target="https://example.com")
     post(client, "/admin/links", USER, target="https://example.com/x", slug="dup")
@@ -1433,7 +1447,7 @@ def test_default_columns_are_the_current_ones(client):
     post(client, "/admin/links", USER, target="https://example.com/t", slug="abc")
     html = flat(client.get("/admin/", headers=USER).get_data(as_text=True))
     assert table_columns(html) == ["col-slug", "col-target", "col-visits"]
-    assert 'id="filter-columns"' in html and '<span class="multi-label">3 of 6</span>' in html
+    assert 'id="filter-columns"' in html and '<span class="multi-label">3 of 7</span>' in html
     assert re.findall(
         r'<input type="checkbox" value="(\w+)"( checked)?><span>([^<]+)</span>',
         html[html.index('id="filter-columns"') : html.index('id="reset-filters"')],
@@ -1444,6 +1458,7 @@ def test_default_columns_are_the_current_ones(client):
         ("created", "", "Created"),
         ("expires", "", "Expires"),
         ("visits", " checked", "Visits"),
+        ("bots", "", "Bots"),
     ]
 
 
@@ -1464,7 +1479,7 @@ def test_the_cookie_chooses_the_columns(client, app):
         r"\d{4}-\d\d-\d\d \d\d:\d\d</time></td>",
         row,
     )
-    assert '<span class="multi-label">6 of 6</span>' in html
+    assert '<span class="multi-label">6 of 7</span>' in html
     # what is a column is not repeated in the details; the editable expiry always stays there
     detail = html[html.index('<tr class="detail"') : html.index("</tbody>")]
     assert "<dt>Created by</dt>" not in detail and "<dt>Created</dt>" not in detail and "<dt>Expires</dt>" in detail
