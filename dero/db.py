@@ -35,7 +35,13 @@ def close_db(_exc: BaseException | None = None) -> None:
 def init_db() -> None:
     """Create the tables if they do not exist yet."""
     schema = (Path(__file__).parent / "schema.sql").read_text()
-    get_db().executescript(schema)
+    conn = get_db()
+    conn.executescript(schema)
+
+    for table in ("links", "rules"):  # databases from before the robot counter get the column
+        if "bot_visits" not in {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN bot_visits INTEGER NOT NULL DEFAULT 0")
+    conn.commit()
 
 
 def get_setting(key: str, default: str = "") -> str:

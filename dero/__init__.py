@@ -18,7 +18,7 @@ from typing import Any
 from flask import Flask, abort, redirect, request
 from werkzeug.wrappers import Response
 
-from . import auth, db, display, resolve
+from . import auth, bots, db, display, resolve
 from .admin import bp as admin_blueprint
 from .urls import normalise_base_url
 from .version import build_info
@@ -109,7 +109,8 @@ def _add_short_link_routes(app: Flask) -> None:
     @app.get("/<path:path>")
     def follow(path: str) -> Response:
         """Redirect a short link to its target, or answer 404."""
-        url, _counted = resolve.resolve(path)
+        robot = bots.is_robot(request.headers.get("User-Agent", ""), request.method, request.headers)  # not stored
+        url, _counted = resolve.resolve(path, robot)
 
         if not url:
             abort(404)

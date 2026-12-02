@@ -109,6 +109,90 @@ def test_create_and_redirect_counts_visits(client, app):
         assert (row["visits"], row["created_by"]) == (3, "alice")
 
 
+BROWSER = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+
+
+def counters(app, slug="abc"):
+    with app.app_context():
+        row = get_db().execute("SELECT visits, bot_visits FROM links WHERE slug = ?", (slug,)).fetchone()
+        return row["visits"], row["bot_visits"]
+
+
+def test_robots_have_their_own_counter_and_nothing_of_the_request_is_kept(client, app):
+    post(client, "/admin/links", USER, target="https://example.com/a", slug="abc")
+    ua = {"User-Agent": BROWSER}
+    assert client.get("/abc", headers=ua).status_code == 302
+    for agent in (
+        "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+        "facebookexternalhit/1.1",
+        "curl/8.5.0",
+        "python-requests/2.32",
+        "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+        "WhatsApp/2.24.1",
+        "",  # no user agent at all
+    ):
+        r = client.get("/abc", headers={"User-Agent": agent})
+        assert r.status_code == 302 and r.headers["Location"] == "https://example.com/a", (
+            agent
+        )  # they still get through
+    assert client.head("/abc", headers=ua).status_code == 302  # a request for the headers only is not a visit
+    assert counters(app) == (1, 8)
+    # nothing but the two numbers is stored: no column could hold a user agent or an address
+    with app.app_context():
+        columns = {r["name"] for r in get_db().execute("PRAGMA table_info(links)")}
+    assert columns == {
+        "id",
+        "slug",
+        "target",
+        "enabled",
+        "visits",
+        "bot_visits",
+        "created_by",
+        "created_at",
+        "expires_at",
+    }
+
+
+def test_people_in_the_apps_of_social_networks_still_count(client, app):
+    post(client, "/admin/links", USER, target="https://example.com/a", slug="abc")
+    for agent in (
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 [FBAN/FBIOS]",
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36 Instagram 330.0",
+        "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 Twitter for iPhone",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0",
+    ):
+        client.get("/abc", headers={"User-Agent": agent})
+    assert counters(app) == (4, 0)
+
+
+def test_rules_count_robots_apart_too(client, app):
+    post(client, "/admin/rules", ADMIN, pattern="gh/*", target="https://github.com/{1}")
+    client.get("/gh/x", headers={"User-Agent": BROWSER})
+    client.get("/gh/x", headers={"User-Agent": "Pingdom.com_bot_version_1.4"})
+    with app.app_context():
+        row = get_db().execute("SELECT visits, bot_visits FROM rules").fetchone()
+    assert (row["visits"], row["bot_visits"]) == (1, 1)
+
+
+def test_an_older_database_gets_the_robot_column(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript(
+        "CREATE TABLE links(id INTEGER PRIMARY KEY, slug TEXT, target TEXT, visits INTEGER NOT NULL DEFAULT 0);"
+        "CREATE TABLE rules(id INTEGER PRIMARY KEY, pattern TEXT, visits INTEGER NOT NULL DEFAULT 0);"
+        "INSERT INTO links(slug, target, visits) VALUES('a', 'https://e.com', 7);"
+    )
+    old.commit()
+    old.close()
+    create_app({"DATABASE": str(path), "SECRET_KEY": "t", "AUTH_MODE": "proxy"})
+    after = sqlite3.connect(path)
+    assert after.execute("SELECT visits, bot_visits FROM links").fetchone() == (7, 0)  # what was counted stays visits
+    assert after.execute("SELECT bot_visits FROM rules").fetchall() == []
+    after.close()
+
+
 def test_random_slug_and_duplicate(client):
     post(client, "/admin/links", USER, target="https://example.com")
     post(client, "/admin/links", USER, target="https://example.com/x", slug="dup")

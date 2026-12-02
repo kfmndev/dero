@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS links (
     slug       TEXT NOT NULL UNIQUE,
     target     TEXT NOT NULL,
     enabled    INTEGER NOT NULL DEFAULT 1,
-    visits     INTEGER NOT NULL DEFAULT 0,
+    visits     INTEGER NOT NULL DEFAULT 0, -- visits by people
+    bot_visits INTEGER NOT NULL DEFAULT 0, -- requests by robots (previews, crawlers, monitors)
     created_by TEXT NOT NULL REFERENCES users(username),
     created_at TEXT NOT NULL,
     expires_at TEXT
@@ -25,6 +26,7 @@ CREATE TABLE IF NOT EXISTS rules (
     priority   INTEGER NOT NULL DEFAULT 100,
     enabled    INTEGER NOT NULL DEFAULT 1,
     visits     INTEGER NOT NULL DEFAULT 0,
+    bot_visits INTEGER NOT NULL DEFAULT 0,
     created_by TEXT NOT NULL REFERENCES users(username),
     created_at TEXT NOT NULL
 );

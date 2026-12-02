@@ -139,8 +139,9 @@ def match_rule(rule: Mapping[str, Any], path: str) -> str | None:
     return fill_target(rule["target"], m.groups()) if m else None
 
 
-def resolve(path: str) -> tuple[str | None, bool]:
-    """Return (url, was_counted) or (None, False)."""
+def resolve(path: str, robot: bool = False) -> tuple[str | None, bool]:
+    """Return (url, was_counted) or (None, False). A robot's request raises the robot counter, not the visits."""
+    column = "bot_visits" if robot else "visits"
     db = get_db()
     path = path.strip("/")
 
@@ -150,7 +151,7 @@ def resolve(path: str) -> tuple[str | None, bool]:
     ).fetchone()
 
     if link:
-        db.execute("UPDATE links SET visits = visits + 1 WHERE id = ?", (link["id"],))
+        db.execute(f"UPDATE links SET {column} = {column} + 1 WHERE id = ?", (link["id"],))
         db.commit()
         return link["target"], True
 
@@ -158,7 +159,7 @@ def resolve(path: str) -> tuple[str | None, bool]:
         url = match_rule(rule, path)
 
         if url:
-            db.execute("UPDATE rules SET visits = visits + 1 WHERE id = ?", (rule["id"],))
+            db.execute(f"UPDATE rules SET {column} = {column} + 1 WHERE id = ?", (rule["id"],))
             db.commit()
             return url, True
 
