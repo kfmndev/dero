@@ -1,4 +1,4 @@
-FROM python:3.13-slim
+FROM python:3.15-slim
 # uv installs exactly what uv.lock says; the digest pins the image, Dependabot updates both
 COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f /uv /usr/local/bin/uv
 ENV PYTHONUNBUFFERED=1 DATABASE=/data/dero.db USERS_FILE=/data/users.txt UV_LINK_MODE=copy PATH="/app/.venv/bin:$PATH"
