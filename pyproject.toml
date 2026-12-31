@@ -11,7 +11,7 @@ dependencies = [
     "gunicorn>=27.0.1",
     "itsdangerous>=2.2.0",
     "MarkupSafe>=3.0.4",
-    "regex>=2026.11.23",
+    "regex>=2026.12.31",
     "Werkzeug>=3.1.9",
 ]
 
